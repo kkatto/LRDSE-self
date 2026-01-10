@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.10)
-project(RoCQ_Density_HighPerf)
+project(LRDSE_Density_HighPerf)
 
 set(CMAKE_CXX_STANDARD 17)
 # 核心优化：
@@ -25,7 +25,7 @@ set(SOURCES
     src/main.cpp
 )
 
-add_executable(rocq_benchmark ${SOURCES})
+add_executable(lrdse_benchmark ${SOURCES})
 
 # 链接库：OpenSSL, OpenMP, pthread, dl
-target_link_libraries(rocq_benchmark OpenSSL::SSL OpenSSL::Crypto OpenMP::OpenMP_CXX pthread dl)
+target_link_libraries(lrdse_benchmark OpenSSL::SSL OpenSSL::Crypto OpenMP::OpenMP_CXX pthread dl)

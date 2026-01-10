@@ -111,17 +111,17 @@ depend:
 .PHONY : depend
 
 #=============================================================================
-# Target rules for targets named rocq_benchmark
+# Target rules for targets named lrdse_benchmark
 
 # Build rule for target.
-rocq_benchmark: cmake_check_build_system
-	$(MAKE) -f CMakeFiles/Makefile2 rocq_benchmark
-.PHONY : rocq_benchmark
+lrdse_benchmark: cmake_check_build_system
+	$(MAKE) -f CMakeFiles/Makefile2 lrdse_benchmark
+.PHONY : lrdse_benchmark
 
 # fast build rule for target.
-rocq_benchmark/fast:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/build
-.PHONY : rocq_benchmark/fast
+lrdse_benchmark/fast:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/build
+.PHONY : lrdse_benchmark/fast
 
 src/main.o: src/main.cpp.o
 
@@ -129,7 +129,7 @@ src/main.o: src/main.cpp.o
 
 # target to build an object file
 src/main.cpp.o:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/src/main.cpp.o
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/main.cpp.o
 .PHONY : src/main.cpp.o
 
 src/main.i: src/main.cpp.i
@@ -138,7 +138,7 @@ src/main.i: src/main.cpp.i
 
 # target to preprocess a source file
 src/main.cpp.i:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/src/main.cpp.i
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/main.cpp.i
 .PHONY : src/main.cpp.i
 
 src/main.s: src/main.cpp.s
@@ -147,7 +147,7 @@ src/main.s: src/main.cpp.s
 
 # target to generate assembly for a file
 src/main.cpp.s:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/src/main.cpp.s
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/main.cpp.s
 .PHONY : src/main.cpp.s
 
 # Help Target
@@ -158,7 +158,7 @@ help:
 	@echo "... depend"
 	@echo "... rebuild_cache"
 	@echo "... edit_cache"
-	@echo "... rocq_benchmark"
+	@echo "... lrdse_benchmark"
 	@echo "... src/main.o"
 	@echo "... src/main.i"
 	@echo "... src/main.s"

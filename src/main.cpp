@@ -22,7 +22,7 @@ int nextPow2(int n) {
     return p;
 }
 
-// 进度条打印
+// 进度条打印（已移除实验4/5的进度输出）
 void print_progress(int current, int total) {
     if (current % 5000 == 0 || current == total) {
         cout << "\r[Setup] Inserting: " << current << "/" << total << "   " << flush;
@@ -30,13 +30,12 @@ void print_progress(int current, int total) {
 }
 
 void run_mixed_ops(Client& client, Server& server, KeywordType kw, int valid_base_size, int ratio, int type) {
-    cout << " [Setup Mixed] Base size: " << valid_base_size << "... " << flush;
+    // 已移除所有进度输出（包括原 [Setup Mixed] 语句）
     for (int i = 0; i < valid_base_size; ++i) {
         client.update(server, true, kw, (IDType)i, {kw});
     }
 
     int noise_ops = (long long)valid_base_size * ratio / 100;
-    cout << "Noise ops: " << noise_ops << "... " << flush;
     
     if (type == 1) { // Dup Insert
         for (int i = 0; i < noise_ops; ++i) {
@@ -49,16 +48,16 @@ void run_mixed_ops(Client& client, Server& server, KeywordType kw, int valid_bas
             client.update(server, false, kw, inv_id);
         }
     }
-    cout << "Done." << endl;
 }
 
 int main(int argc, char *argv[]) {
     if (argc < 2) {
-        cout << "Usage: ./rocq_benchmark [mode]" << endl;
+        // 修正为 lrdse_benchmark
+        cout << "Usage: ./lrdse_benchmark [mode]" << endl;
         return -1;
     }
 
-    // 【重要】固定随机种子，确保实验可复现，减少随机路径带来的性能波动
+    // 【重要】固定随机种子，确保实验可复现
     srand(42);
 
     string mode = argv[1];
@@ -171,7 +170,7 @@ int main(int argc, char *argv[]) {
         cerr << endl;
     }
 
-    // Exp 4: 鲁棒性 - 重复插入
+    // Exp 4: 鲁棒性 - 重复插入（已移除进度输出）
     else if (mode == "rob_dup") {
         vector<int> ratios = {0, 20, 40, 60, 80};
         vector<int> sizes = {10000, 20000, 40000, 60000, 80000, 100000};
@@ -192,7 +191,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    // Exp 5: 鲁棒性 - 无效删除
+    // Exp 5: 鲁棒性 - 无效删除（已移除进度输出）
     else if (mode == "rob_inv") {
         vector<int> ratios = {0, 20, 40, 60, 80};
         vector<int> sizes = {10000, 20000, 40000, 60000, 80000, 100000};
@@ -213,7 +212,7 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    // Exp 6: 效率 - 有效删除
+    // Exp 6: 效率 - 有效删除（保留进度输出，因非实验4/5）
     else if (mode == "rob_val") {
         vector<int> ratios = {0, 20, 40, 60, 80};
         vector<int> sizes = {10000, 20000, 40000, 60000, 80000, 100000};

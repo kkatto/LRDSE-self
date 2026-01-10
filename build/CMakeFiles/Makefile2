@@ -53,7 +53,7 @@ CMAKE_BINARY_DIR = /home/koujy/code/LRDSE-self/build
 # Directory level rules for the build root directory
 
 # The main recursive "all" target.
-all: CMakeFiles/rocq_benchmark.dir/all
+all: CMakeFiles/lrdse_benchmark.dir/all
 
 .PHONY : all
 
@@ -63,36 +63,36 @@ preinstall:
 .PHONY : preinstall
 
 # The main recursive "clean" target.
-clean: CMakeFiles/rocq_benchmark.dir/clean
+clean: CMakeFiles/lrdse_benchmark.dir/clean
 
 .PHONY : clean
 
 #=============================================================================
-# Target rules for target CMakeFiles/rocq_benchmark.dir
+# Target rules for target CMakeFiles/lrdse_benchmark.dir
 
 # All Build rule for target.
-CMakeFiles/rocq_benchmark.dir/all:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/depend
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/koujy/code/LRDSE-self/build/CMakeFiles --progress-num=1,2 "Built target rocq_benchmark"
-.PHONY : CMakeFiles/rocq_benchmark.dir/all
+CMakeFiles/lrdse_benchmark.dir/all:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/depend
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/build
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/koujy/code/LRDSE-self/build/CMakeFiles --progress-num=1,2 "Built target lrdse_benchmark"
+.PHONY : CMakeFiles/lrdse_benchmark.dir/all
 
 # Build rule for subdir invocation for target.
-CMakeFiles/rocq_benchmark.dir/rule: cmake_check_build_system
+CMakeFiles/lrdse_benchmark.dir/rule: cmake_check_build_system
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/koujy/code/LRDSE-self/build/CMakeFiles 2
-	$(MAKE) -f CMakeFiles/Makefile2 CMakeFiles/rocq_benchmark.dir/all
+	$(MAKE) -f CMakeFiles/Makefile2 CMakeFiles/lrdse_benchmark.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/koujy/code/LRDSE-self/build/CMakeFiles 0
-.PHONY : CMakeFiles/rocq_benchmark.dir/rule
+.PHONY : CMakeFiles/lrdse_benchmark.dir/rule
 
 # Convenience name for target.
-rocq_benchmark: CMakeFiles/rocq_benchmark.dir/rule
+lrdse_benchmark: CMakeFiles/lrdse_benchmark.dir/rule
 
-.PHONY : rocq_benchmark
+.PHONY : lrdse_benchmark
 
 # clean rule for target.
-CMakeFiles/rocq_benchmark.dir/clean:
-	$(MAKE) -f CMakeFiles/rocq_benchmark.dir/build.make CMakeFiles/rocq_benchmark.dir/clean
-.PHONY : CMakeFiles/rocq_benchmark.dir/clean
+CMakeFiles/lrdse_benchmark.dir/clean:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/clean
+.PHONY : CMakeFiles/lrdse_benchmark.dir/clean
 
 #=============================================================================
 # Special targets to cleanup operation of make.

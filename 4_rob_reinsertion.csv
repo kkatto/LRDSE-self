@@ -1,61 +1,31 @@
 Dup_Ratio,Valid_Size,Search_Time_ms
- [Setup Mixed] Base size: 10000... Noise ops: 0... Done.
-0%,10000,14.8836
- [Setup Mixed] Base size: 20000... Noise ops: 0... Done.
-0%,20000,32.6636
- [Setup Mixed] Base size: 40000... Noise ops: 0... Done.
-0%,40000,73.3182
- [Setup Mixed] Base size: 60000... Noise ops: 0... Done.
-0%,60000,109.679
- [Setup Mixed] Base size: 80000... Noise ops: 0... Done.
-0%,80000,159.775
- [Setup Mixed] Base size: 100000... Noise ops: 0... Done.
-0%,100000,196.908
- [Setup Mixed] Base size: 10000... Noise ops: 2000... Done.
-20%,10000,16.7074
- [Setup Mixed] Base size: 20000... Noise ops: 4000... Done.
-20%,20000,27.8009
- [Setup Mixed] Base size: 40000... Noise ops: 8000... Done.
-20%,40000,57.5994
- [Setup Mixed] Base size: 60000... Noise ops: 12000... Done.
-20%,60000,108.308
- [Setup Mixed] Base size: 80000... Noise ops: 16000... Done.
-20%,80000,165.656
- [Setup Mixed] Base size: 100000... Noise ops: 20000... Done.
-20%,100000,176.97
- [Setup Mixed] Base size: 10000... Noise ops: 4000... Done.
-40%,10000,14.0812
- [Setup Mixed] Base size: 20000... Noise ops: 8000... Done.
-40%,20000,25.9226
- [Setup Mixed] Base size: 40000... Noise ops: 16000... Done.
-40%,40000,61.1397
- [Setup Mixed] Base size: 60000... Noise ops: 24000... Done.
-40%,60000,98.7713
- [Setup Mixed] Base size: 80000... Noise ops: 32000... Done.
-40%,80000,151.638
- [Setup Mixed] Base size: 100000... Noise ops: 40000... Done.
-40%,100000,169.81
- [Setup Mixed] Base size: 10000... Noise ops: 6000... Done.
-60%,10000,13.13
- [Setup Mixed] Base size: 20000... Noise ops: 12000... Done.
-60%,20000,35.324
- [Setup Mixed] Base size: 40000... Noise ops: 24000... Done.
-60%,40000,63.4403
- [Setup Mixed] Base size: 60000... Noise ops: 36000... Done.
-60%,60000,92.3089
- [Setup Mixed] Base size: 80000... Noise ops: 48000... Done.
-60%,80000,133.466
- [Setup Mixed] Base size: 100000... Noise ops: 60000... Done.
-60%,100000,193.593
- [Setup Mixed] Base size: 10000... Noise ops: 8000... Done.
-80%,10000,13.5282
- [Setup Mixed] Base size: 20000... Noise ops: 16000... Done.
-80%,20000,26.5121
- [Setup Mixed] Base size: 40000... Noise ops: 32000... Done.
-80%,40000,68.8369
- [Setup Mixed] Base size: 60000... Noise ops: 48000... Done.
-80%,60000,110.539
- [Setup Mixed] Base size: 80000... Noise ops: 64000... Done.
-80%,80000,145.517
- [Setup Mixed] Base size: 100000... Noise ops: 80000... Done.
-80%,100000,174.957
+0%,10000,14.1151
+0%,20000,33.8109
+0%,40000,59.4752
+0%,60000,110.683
+0%,80000,137.592
+0%,100000,189.03
+20%,10000,13.4534
+20%,20000,31.5578
+20%,40000,57.8901
+20%,60000,97.4193
+20%,80000,139.101
+20%,100000,169.149
+40%,10000,14.7674
+40%,20000,26.0478
+40%,40000,73.1522
+40%,60000,99.4333
+40%,80000,132.779
+40%,100000,175.294
+60%,10000,12.9184
+60%,20000,28.0129
+60%,40000,59.7071
+60%,60000,100.276
+60%,80000,136.528
+60%,100000,186.973
+80%,10000,15.9005
+80%,20000,26.5557
+80%,40000,69.6049
+80%,60000,116.941
+80%,80000,156.837
+80%,100000,185.774

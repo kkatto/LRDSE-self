@@ -1,3 +1,3 @@
 /home/koujy/code/LRDSE-self/build/CMakeFiles/rebuild_cache.dir
 /home/koujy/code/LRDSE-self/build/CMakeFiles/edit_cache.dir
-/home/koujy/code/LRDSE-self/build/CMakeFiles/rocq_benchmark.dir
+/home/koujy/code/LRDSE-self/build/CMakeFiles/lrdse_benchmark.dir

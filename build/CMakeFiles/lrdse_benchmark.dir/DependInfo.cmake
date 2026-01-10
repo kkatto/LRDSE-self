@@ -4,7 +4,7 @@ set(CMAKE_DEPENDS_LANGUAGES
   )
 # The set of files for implicit dependencies of each language:
 set(CMAKE_DEPENDS_CHECK_CXX
-  "/home/koujy/code/LRDSE-self/src/main.cpp" "/home/koujy/code/LRDSE-self/build/CMakeFiles/rocq_benchmark.dir/src/main.cpp.o"
+  "/home/koujy/code/LRDSE-self/src/main.cpp" "/home/koujy/code/LRDSE-self/build/CMakeFiles/lrdse_benchmark.dir/src/main.cpp.o"
   )
 set(CMAKE_CXX_COMPILER_ID "GNU")
 
