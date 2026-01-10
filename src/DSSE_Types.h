@@ -1,0 +1,93 @@
+#ifndef DSSE_TYPES_H
+#define DSSE_TYPES_H
+
+#include <cstdint>
+#include <vector>
+#include <cstring>
+#include <array>
+#include <functional>
+#include <iostream>
+
+// --- Basic Types ---
+struct Block {
+    unsigned char data[32];
+
+    Block() { std::memset(data, 0, 32); }
+    Block(const Block& other) { std::memcpy(data, other.data, 32); }
+    
+    Block& operator=(const Block& other) {
+        if (this != &other) std::memcpy(data, other.data, 32);
+        return *this;
+    }
+
+    bool operator==(const Block& other) const { return std::memcmp(data, other.data, 32) == 0; }
+    bool operator!=(const Block& other) const { return !(*this == other); }
+    bool operator<(const Block& other) const { return std::memcmp(data, other.data, 32) < 0; }
+};
+
+inline Block operator^(const Block& a, const Block& b) {
+    Block res;
+    for (int i = 0; i < 32; ++i) res.data[i] = a.data[i] ^ b.data[i];
+    return res;
+}
+
+namespace std {
+    template <> struct hash<Block> {
+        std::size_t operator()(const Block& k) const {
+            uint64_t h1, h2;
+            std::memcpy(&h1, k.data, 8);
+            std::memcpy(&h2, k.data + 8, 8);
+            return std::hash<uint64_t>{}(h1 ^ h2);
+        }
+    };
+}
+
+using KeyType = Block;
+using LabelType = Block;
+using IDType = uint64_t;
+using KeywordType = uint64_t;
+using PairTag = Block;
+
+// --- Node for Topo Map ---
+struct Node {
+    int Left = 0;   
+    int Right = 0; 
+    int Cnt = 0;
+};
+
+// --- Client State ---
+struct ClientState {
+    KeyType K_current;
+    int N_w;
+    std::vector<LabelType> LastLocs; 
+};
+
+// --- Server Storage Types ---
+struct EncryptedRecord {
+    std::vector<unsigned char> C_val;
+    Block D;
+    bool hasD; 
+};
+
+struct UpdatePayload {
+    LabelType L;
+    EncryptedRecord Rec;
+};
+
+// --- OMAP Structures (New) ---
+// Z parameter for Path ORAM
+const int OMAP_Z = 4;
+
+struct OMAP_Entry {
+    PairTag key;    // The checking tag
+    int value;      // n_leaf
+    bool isEmpty;   // Dummy flag
+
+    OMAP_Entry() : value(0), isEmpty(true) {}
+};
+
+struct OMAP_Bucket {
+    std::array<OMAP_Entry, OMAP_Z> slots;
+};
+
+#endif

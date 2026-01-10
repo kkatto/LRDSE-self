@@ -1,0 +1,1 @@
+/usr/bin/c++   -O3 -march=native -pthread -Wall -fopenmp -O3 -DNDEBUG   -fopenmp CMakeFiles/rocq_benchmark.dir/src/main.cpp.o  -o rocq_benchmark  /usr/lib/x86_64-linux-gnu/libssl.so /usr/lib/x86_64-linux-gnu/libcrypto.so -lpthread -ldl /usr/lib/gcc/x86_64-linux-gnu/9/libgomp.so /usr/lib/x86_64-linux-gnu/libpthread.so 
