@@ -1,10 +1,28 @@
 #!/bin/bash
 
 # =========================================================
-# lrdse Full Benchmark Suite (Linux Optimized + CPU Binding)
+# LRDSE Full Benchmark Suite (Performance Optimized)
 # =========================================================
 
-# 1. 编译阶段
+# --- 关键性能配置 (Performance Tuning) ---
+# 1. 获取当前机器的核心数 (如果使用了 taskset，这里最好手动指定)
+#    鉴于你使用了 taskset -c 0-3，我们强制设置为 4
+CORE_COUNT=4
+
+# 2. 强制 OpenMP 线程数等于核心数，防止线程争用
+export OMP_NUM_THREADS=$CORE_COUNT
+
+# 3. 绑定线程到核心，防止线程漂移导致缓存失效
+export OMP_PROC_BIND=true
+export OMP_PLACES=cores
+
+# 4. 对于短任务(毫秒级)，让线程忙等待，减少操作系统调度延迟
+export OMP_WAIT_POLICY=active
+
+echo ">>> [System Config] Cores: $CORE_COUNT | OMP Threads: $OMP_NUM_THREADS | Binding: $OMP_PROC_BIND"
+
+# ---------------------------------------------------------
+
 echo ">>> [Compiling] ..."
 # 清理旧构建
 if [ -d "build" ]; then
@@ -13,14 +31,14 @@ fi
 mkdir build
 cd build
 
-# 配置 CMake (Release模式)
+# 配置 CMake (Release模式 -O3)
 cmake -DCMAKE_BUILD_TYPE=Release .. > /dev/null
 if [ $? -ne 0 ]; then
     echo "Error: CMake configuration failed."
     exit 1
 fi
 
-# 多核编译 (自动检测核心数)
+# 多核编译
 make -j$(nproc) > /dev/null
 if [ $? -ne 0 ]; then
     echo "Error: Compilation failed."
@@ -35,11 +53,8 @@ if [ ! -f "$BIN" ]; then
     exit 1
 fi
 
-# =========================================================
-# 核心修改点：定义运行命令，绑定 CPU 核心
-# taskset -c 0-3 表示强制使用 CPU 0,1,2,3 (前提是虚拟机至少有4核)
-# 这样能极大减少系统调度带来的微秒级延迟抖动
-# =========================================================
+# 使用 taskset 绑定进程到前4个核 (0-3)
+# 注意: 这里 taskset 和 OMP_NUM_THREADS=4 配合，达到最佳效果
 RUN_CMD="taskset -c 0-3 $BIN"
 
 echo ">>> Compilation Successful."
@@ -51,7 +66,7 @@ echo ""
 # ---------------------------------------------------------
 echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
 CSV1="1_dimension_multi.csv"
-$RUN_CMD dim_multi > $CSV1  # 修改：使用 $RUN_CMD 替代 $BIN
+$RUN_CMD dim_multi > $CSV1
 echo "   [Done] Saved to $CSV1"
 
 # ---------------------------------------------------------
