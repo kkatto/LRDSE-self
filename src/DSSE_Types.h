@@ -34,10 +34,16 @@ inline Block operator^(const Block& a, const Block& b) {
 namespace std {
     template <> struct hash<Block> {
         std::size_t operator()(const Block& k) const {
-            uint64_t h1, h2;
-            std::memcpy(&h1, k.data, 8);
-            std::memcpy(&h2, k.data + 8, 8);
-            return std::hash<uint64_t>{}(h1 ^ h2);
+            // 【修正】使用所有 32 字节进行哈希，使用 FNV-1a 风格的混合，避免冲突
+            uint64_t h = 0xcbf29ce484222325ULL; // FNV offset basis
+            const uint64_t* p = reinterpret_cast<const uint64_t*>(k.data);
+            
+            // 混合 4 个 64位块 (4 * 8 = 32 bytes)
+            for (int i = 0; i < 4; ++i) {
+                h ^= p[i];
+                h *= 0x100000001b3ULL; // FNV prime
+            }
+            return static_cast<size_t>(h);
         }
     };
 }

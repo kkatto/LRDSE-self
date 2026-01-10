@@ -182,6 +182,32 @@ public:
         }
         return res;
     }
+
+    // [优化] 允许复用 buffer 的 H_val，避免内存分配
+static void H_val_buffered(const Block& tk, int n, int c, std::vector<unsigned char>& outBuffer, size_t reqLen) {
+    if (outBuffer.size() < reqLen) {
+        outBuffer.resize(reqLen); // 仅在不够大时扩容，平时复用
+    }
+    
+    EVP_CIPHER_CTX *ctx = get_tls_cipher_ctx();
+    EVP_CIPHER_CTX_reset(ctx);
+
+    unsigned char iv[16] = {0};
+    std::memcpy(iv, &n, sizeof(int));
+    std::memcpy(iv + 4, &c, sizeof(int));
+
+    if(1 != EVP_EncryptInit_ex(ctx, EVP_aes_128_ctr(), NULL, tk.data, iv)) handleErrors();
+
+    // 加密全0数据生成流。直接写入 outBuffer 的 data()
+    // 注意：这里我们构造一个临时的全0输入，或者直接用 inplace 加密（如果 API 允许）。
+    // 为了安全和简单，我们用一个 static thread_local 的 zero buffer。
+    static thread_local std::vector<unsigned char> zeros;
+    if (zeros.size() < reqLen) zeros.resize(reqLen, 0);
+
+    int len;
+    if(1 != EVP_EncryptUpdate(ctx, outBuffer.data(), &len, zeros.data(), reqLen)) handleErrors();
+    // CTR 模式不需要 Final，但为了规范可以调用
+}
 };
 
 #endif
