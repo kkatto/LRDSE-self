@@ -11,6 +11,7 @@
 #include "DSSE_Types.h"
 #include "CryptoUtils.h"
 
+// 保持 ObliviousDict 不变
 class ObliviousDict {
 private:
     int height;
@@ -126,9 +127,7 @@ private:
     }
 
 public:
-    // [优化] 构造函数中预留 Map 空间，减少扩容抖动
     Server(int max_n = 524288) : Dict(max_n) {
-        // 根据负载因子（默认1.0），预留稍微多一点的空间以减少冲突
         Store.reserve(max_n * 2); 
     }
 
@@ -143,7 +142,7 @@ public:
     void removePairTag(const PairTag& tag) { Dict.access(tag, 0, false, true); }
     void applyUpdateList(const std::vector<UpdatePayload>& U) { for (const auto& item : U) Store[item.L] = item.Rec; }
 
-    // [核心修改] 高性能、低波动的 Search 实现
+    // [Search 重构] 严格遵循 RO(SE)^2 逻辑：Tree Hit 优先，Scan Miss 兜底
     std::vector<std::vector<unsigned char>> search(
         const Block& tk, const KeyType& K_old, const KeyType& Delta,
         int sr, int c_sr, int M, int N_cap, int N_w,
@@ -153,14 +152,17 @@ public:
         std::vector<std::pair<int, int>> Q;
         std::set<LabelType> V;
 
-        // 预估结果大小，避免 push_back 扩容
         FinalResults.reserve(100); 
 
         if (sr != 0) Q.push_back({sr, c_sr});
 
+        // 预分配 Buffer 避免重复 Malloc
+        std::vector<unsigned char> MaskBuf;
+
         while (!Q.empty()) {
             auto [n, c] = Q.back(); Q.pop_back();
 
+            // 1. 计算地址 (包含 Re-Update 逻辑)
             Block L_target = CryptoUtils::H_addr(tk, n, c) ^ K_old;
             bool found = false;
 
@@ -170,7 +172,63 @@ public:
                 if (Store.count(L_updated)) { L_target = L_updated; found = true; }
             }
 
-            if (!found) {
+            // =========================================================
+            // Case A: 节点存在 (Tree Hit) -> 必须走树结构，严禁回溯!
+            // =========================================================
+            if (found) {
+                const EncryptedRecord& rec = Store[L_target];
+                V.insert(L_target);
+
+                // 解密 Payload
+                CryptoUtils::H_val_buffered(tk, n, c, MaskBuf, rec.C_val.size());
+                for(size_t i=0; i<rec.C_val.size(); ++i) MaskBuf[i] ^= rec.C_val[i];
+
+                if (n >= N_cap) { // 叶子节点 (Leaf Node)
+                    // 验证 Token 并添加结果
+                    if (MaskBuf.size() >= 32) {
+                        bool allTokensFound = true;
+                        if (!QTokens.empty()) {
+                            for (const auto& qToken : QTokens) {
+                                bool tokenFound = false;
+                                size_t tag_start = 32;
+                                while(tag_start < MaskBuf.size()) {
+                                    if (std::memcmp(MaskBuf.data() + tag_start, qToken.data, 32) == 0) {
+                                        tokenFound = true; break;
+                                    }
+                                    tag_start += 32;
+                                }
+                                if (!tokenFound) { allTokensFound = false; break; }
+                            }
+                        }
+                        if (allTokensFound) {
+                            std::vector<unsigned char> blob(32);
+                            std::memcpy(blob.data(), MaskBuf.data(), 32);
+                            FinalResults.push_back(blob);
+                        }
+                    }
+                    // 【关键修复】: 在这里绝对不要检查 rec.D 或执行 Chain Jump！
+                    // 因为通过树找到的叶子就是当前有效的最新版本。
+                } 
+                else { // 内部节点 (Internal Node)
+                    // 解析左右孩子并加入队列
+                    int left, cntL, right, cntR;
+                    if (MaskBuf.size() >= 16) {
+                        std::memcpy(&left, MaskBuf.data(), 4);
+                        std::memcpy(&cntL, MaskBuf.data()+4, 4);
+                        std::memcpy(&right, MaskBuf.data()+8, 4);
+                        std::memcpy(&cntR, MaskBuf.data()+12, 4);
+                        
+                        // 只有有效的孩子才加入队列
+                        if (right != 0) Q.push_back({right, cntR});
+                        if (left != 0) Q.push_back({left, cntL});
+                    }
+                }
+            }
+            // =========================================================
+            // Case B: 节点不存在 (Empty Node) -> 触发范围扫描 (Scan Mode)
+            // =========================================================
+            else {
+                // 这是一个 lazy insert 造成的空洞，需要扫描它覆盖的叶子范围
                 int ll, rl;
                 GetLeafRange(n, N_cap, ll, rl);
                 if (rl > N_w) rl = N_w;
@@ -180,47 +238,49 @@ public:
                 int end_k_exclusive = std::max(ll, rl - M + 1) - 1;
                 int range_size = start_k - end_k_exclusive;
 
-                // [优化] 并行阈值：如果任务太少，串行执行比并行快（避免线程创建开销）
-                if (range_size < 50) {
-                     // 串行执行（逻辑同下，但不开omp）
-                     std::vector<unsigned char> MaskBuf; // 复用 Buffer
-                     for (int k = start_k; k > end_k_exclusive; --k) {
+                // 只有在兜底扫描时，才启用 M-way 并行和链式回溯
+                #pragma omp parallel if(range_size >= 50)
+                {
+                    std::vector<std::vector<unsigned char>> local_results;
+                    std::vector<LabelType> local_V;
+                    std::vector<unsigned char> ThreadMaskBuf; 
+
+                    #pragma omp for schedule(static) nowait
+                    for (int k = start_k; k > end_k_exclusive; --k) {
                         int curr_k = k;
                         while (curr_k >= ll) {
                             int array_idx = N_cap + curr_k - 1;
+                            // 注意：在扫描模式下，叶子的 cnt 默认为 1 (Lazy 的特征)
+                            // 除非之前有过 Update 导致 cnt 增加，但如果有 Update，
+                            // 上面的 Tree Hit 就应该命中了。所以这里假设 cnt=1 是合理的兜底。
+                            // 但为了鲁棒性，还是只查 cnt=1。
                             Block L_leaf = CryptoUtils::H_addr(tk, array_idx, 1) ^ K_old;
                             bool leaf_found = false;
+
                             if (Store.count(L_leaf)) leaf_found = true;
                             else {
                                 Block L_leaf_up = L_leaf ^ Delta;
                                 if (Store.count(L_leaf_up)) { L_leaf = L_leaf_up; leaf_found = true; }
                             }
-                            if (!leaf_found) break;
 
-                            const EncryptedRecord& rec = Store.at(L_leaf); // 使用 at 或 []，这时已知存在
-                            V.insert(L_leaf);
+                            if (!leaf_found) break; // 如果连 cnt=1 都没有，说明真的没有数据
 
-                            // 使用优化后的 Buffered H_val，避免 vector 构造析构
-                            CryptoUtils::H_val_buffered(tk, array_idx, 1, MaskBuf, rec.C_val.size());
-                            
-                            // 直接异或，不拷贝 Payload 到新 vector，而是直接处理
-                            // 为了不修改原数据，我们还是需要拷贝，但可以复用 MaskBuf 作为临时容器
-                            // 这里 MaskBuf 已经存了 Mask，我们将 Ciphertext 异或进去得到 Plaintext
-                            for(size_t i=0; i<rec.C_val.size(); ++i) MaskBuf[i] ^= rec.C_val[i];
-                            // 现在 MaskBuf 里是 Plaintext
+                            const EncryptedRecord& rec = Store.at(L_leaf);
+                            local_V.push_back(L_leaf);
 
-                            if (MaskBuf.size() >= 32) {
+                            CryptoUtils::H_val_buffered(tk, array_idx, 1, ThreadMaskBuf, rec.C_val.size());
+                            for(size_t i=0; i<rec.C_val.size(); ++i) ThreadMaskBuf[i] ^= rec.C_val[i];
+
+                            // 验证 Token
+                            if (ThreadMaskBuf.size() >= 32) {
                                 bool allTokensFound = true;
                                 if (!QTokens.empty()) {
                                     for (const auto& qToken : QTokens) {
                                         bool tokenFound = false;
-                                        // 直接在 MaskBuf (Plaintext) 上扫描
                                         size_t tag_start = 32;
-                                        while(tag_start < MaskBuf.size()) {
-                                            // 避免内存拷贝，直接比较
-                                            if (std::memcmp(MaskBuf.data() + tag_start, qToken.data, 32) == 0) {
-                                                tokenFound = true;
-                                                break;
+                                        while(tag_start < ThreadMaskBuf.size()) {
+                                            if (std::memcmp(ThreadMaskBuf.data() + tag_start, qToken.data, 32) == 0) {
+                                                tokenFound = true; break;
                                             }
                                             tag_start += 32;
                                         }
@@ -229,131 +289,28 @@ public:
                                 }
                                 if (allTokensFound) {
                                     std::vector<unsigned char> id_blob(32);
-                                    std::memcpy(id_blob.data(), MaskBuf.data(), 32);
-                                    FinalResults.push_back(id_blob);
+                                    std::memcpy(id_blob.data(), ThreadMaskBuf.data(), 32);
+                                    local_results.push_back(id_blob);
                                 }
                             }
+
+                            // 【链式回溯 - 仅在此处启用】
+                            // 在兜底扫描中，我们允许利用 D 跳过空隙或查找 lazy 链
                             if (!rec.hasD) break;
                             if ((rec.D ^ CryptoUtils::H_chain(tk, array_idx)) == Block()) break;
-                            curr_k -= M;
+                            curr_k -= M; // M-way 跳转
                         }
-                     }
-                } else {
-                    // 并行执行
-                    #pragma omp parallel
+                    }
+                    #pragma omp critical
                     {
-                        std::vector<std::vector<unsigned char>> local_results;
-                        std::vector<LabelType> local_V;
-                        std::vector<unsigned char> ThreadMaskBuf; // [优化] 线程局部 Buffer，复用内存！
-
-                        #pragma omp for schedule(static) nowait
-                        for (int k = start_k; k > end_k_exclusive; --k) {
-                            int curr_k = k;
-                            while (curr_k >= ll) {
-                                int array_idx = N_cap + curr_k - 1;
-                                Block L_leaf = CryptoUtils::H_addr(tk, array_idx, 1) ^ K_old;
-                                bool leaf_found = false;
-
-                                if (Store.count(L_leaf)) leaf_found = true;
-                                else {
-                                    Block L_leaf_up = L_leaf ^ Delta;
-                                    if (Store.count(L_leaf_up)) { L_leaf = L_leaf_up; leaf_found = true; }
-                                }
-
-                                if (!leaf_found) break;
-                                
-                                // 注意：OpenMP中读 map 是安全的，只要不写
-                                const EncryptedRecord& rec = Store.at(L_leaf);
-                                local_V.push_back(L_leaf);
-
-                                // 复用 Buffer，避免 Malloc
-                                CryptoUtils::H_val_buffered(tk, array_idx, 1, ThreadMaskBuf, rec.C_val.size());
-                                
-                                // 解密：Plaintext = Mask ^ Ciphertext
-                                // 直接在 ThreadMaskBuf 上操作，将其转变为 Plaintext
-                                for(size_t i=0; i<rec.C_val.size(); ++i) ThreadMaskBuf[i] ^= rec.C_val[i];
-
-                                if (ThreadMaskBuf.size() >= 32) {
-                                    bool allTokensFound = true;
-                                    if (!QTokens.empty()) {
-                                        for (const auto& qToken : QTokens) {
-                                            bool tokenFound = false;
-                                            size_t tag_start = 32;
-                                            while(tag_start < ThreadMaskBuf.size()) {
-                                                if (std::memcmp(ThreadMaskBuf.data() + tag_start, qToken.data, 32) == 0) {
-                                                    tokenFound = true; break;
-                                                }
-                                                tag_start += 32;
-                                            }
-                                            if (!tokenFound) { allTokensFound = false; break; }
-                                        }
-                                    }
-                                    if (allTokensFound) {
-                                        std::vector<unsigned char> id_blob(32);
-                                        std::memcpy(id_blob.data(), ThreadMaskBuf.data(), 32);
-                                        local_results.push_back(id_blob);
-                                    }
-                                }
-
-                                if (!rec.hasD) break;
-                                if ((rec.D ^ CryptoUtils::H_chain(tk, array_idx)) == Block()) break;
-                                curr_k -= M;
-                            }
-                        }
-                        #pragma omp critical
-                        {
-                            FinalResults.insert(FinalResults.end(), local_results.begin(), local_results.end());
-                            for(auto l : local_V) V.insert(l);
-                        }
-                    } // end parallel
-                }
-
-            } else {
-                // ... 单节点处理逻辑 (保持原有逻辑，建议同样应用 H_val_buffered 优化) ...
-                // 为节省篇幅，这里略去单节点优化的重复代码，原理同上：使用临时 vector 复用内存
-                 EncryptedRecord rec = Store[L_target];
-                 V.insert(L_target);
-                 std::vector<unsigned char> buf;
-                 CryptoUtils::H_val_buffered(tk, n, c, buf, rec.C_val.size());
-                 for(size_t i=0; i<rec.C_val.size(); ++i) buf[i] ^= rec.C_val[i];
-                 
-                 // ... 后续解析逻辑同原代码 ...
-                 if (n >= N_cap) {
-                     if (buf.size() >= 32) {
-                         // ... Token Check Logic (Copy from parallel block) ...
-                         bool allTokensFound = true;
-                         if (!QTokens.empty()) {
-                             for (const auto& qToken : QTokens) {
-                                 bool tokenFound = false;
-                                 size_t tag_start = 32;
-                                 while(tag_start < buf.size()) {
-                                     if (std::memcmp(buf.data() + tag_start, qToken.data, 32) == 0) {
-                                         tokenFound = true; break;
-                                     }
-                                     tag_start += 32;
-                                 }
-                                 if (!tokenFound) { allTokensFound = false; break; }
-                             }
-                         }
-                         if (allTokensFound) {
-                             std::vector<unsigned char> blob(32);
-                             std::memcpy(blob.data(), buf.data(), 32);
-                             FinalResults.push_back(blob);
-                         }
-                     }
-                 } else {
-                    int left, cntL, right, cntR;
-                    std::memcpy(&left, buf.data(), 4);
-                    std::memcpy(&cntL, buf.data()+4, 4);
-                    std::memcpy(&right, buf.data()+8, 4);
-                    std::memcpy(&cntR, buf.data()+12, 4);
-                    if (left != 0) Q.push_back({left, cntL});
-                    if (right != 0) Q.push_back({right, cntR});
-                 }
+                        FinalResults.insert(FinalResults.end(), local_results.begin(), local_results.end());
+                        for(auto l : local_V) V.insert(l);
+                    }
+                } 
             }
         }
         
-        // Write back logic (保持不变)
+        // Write back logic (Re-Update)
         for (const auto& L : V) {
             Block L_new = L ^ Delta;
             if (L != L_new) {
