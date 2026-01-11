@@ -31,7 +31,7 @@ private:
 
 public:
     Client(int capacity, int parallel_M = 4) : N_cap(capacity), M(parallel_M) {}
-
+    
     void setup(Server& server) {
         K_f = CryptoUtils::genKey();
         K_s = CryptoUtils::genKey();
@@ -115,112 +115,131 @@ public:
             server.setPairTag(tag, n_leaf_cnt); 
             
         } else { 
-            // --- DELETION LOGIC (FIXED) ---
+            // --- DELETION LOGIC (FIXED: Strictly DistSSE / RO(SE)^2 Logic) ---
+            
+            // 1. 计算目标叶子节点及其父节点的位置
             int n_target_idx = getLeafIndex(n_target);
             int p = getStaticParent(n_target_idx);
 
+            // 2. 确定 Sibling (s) 的位置
+            // 由于是 Lazy Insertion，p 可能从未在 Topo 中出现过（即 p 是静态的）。
+            // 我们必须通过静态计算或者查找 Topo 来确定 s 的位置。
             int s; 
             bool p_exists = (Topo[w].find(p) != Topo[w].end());
 
             if (p_exists) {
                 Node pNode = Topo[w][p];
                 int effective_left = (pNode.Left != 0) ? pNode.Left : (p * 2);
-                int effective_right = (pNode.Right != 0) ? pNode.Right : (p * 2 + 1);
-
-                if (effective_left == n_target_idx) s = effective_right;
-                else s = effective_left;
+                // 如果左孩子是目标，则右孩子是兄弟；反之亦然
+                if (effective_left == n_target_idx) 
+                    s = (pNode.Right != 0) ? pNode.Right : (p * 2 + 1);
+                else 
+                    s = effective_left;
             } else {
+                // p 不在 Topo 中，说明它是初始状态，直接用静态计算
                 int left_static = p * 2;
                 int right_static = p * 2 + 1;
                 s = (n_target_idx == left_static) ? right_static : left_static;
             }
 
-            // Step 4.1: Update Sibling 's' Counter
-            Node sNode = Topo[w][s]; 
-            sNode.Cnt++;
-            Topo[w][s] = sNode;
-
-            EncryptedRecord rec_s;
-            LabelType L_s;
+            // 【关键点 1】：绝对不要修改 s (Sibling)！也不要生成它的 rec。
+            // 我们只需要获取 s 当前的状态（ID 和 Cnt），以便写入到 gp 中。
             
-            // Re-encrypt Sibling
-            if (s >= N_cap) { 
-                std::vector<unsigned char> Payload(32 + 32, 0); 
-                std::vector<unsigned char> Mask = CryptoUtils::H_val(tk, s, sNode.Cnt, Payload.size());
-                for(size_t i=0; i<Payload.size(); ++i) Payload[i] ^= Mask[i];
-                
-                rec_s.C_val = Payload;
-                rec_s.D = Block(); 
-                rec_s.hasD = true;
-            } else { 
-                // Internal Node
-                // 【关键修复】：正确计算 real_sLeft/Right 并且 **使用了它们**
-                int real_sLeft = (sNode.Left != 0) ? sNode.Left : (s * 2);
-                int real_sRight = (sNode.Right != 0) ? sNode.Right : (s * 2 + 1);
-                
-                Node sL = Topo[w][real_sLeft];
-                Node sR = Topo[w][real_sRight];
-                
-                // 将计算出的真实索引写入 Payload，而不是写入可能的 0
-                int b[4] = {real_sLeft, sL.Cnt, real_sRight, sR.Cnt};
-                
-                std::vector<unsigned char> Payload(16);
-                std::memcpy(Payload.data(), b, 16);
-                
-                std::vector<unsigned char> Mask = CryptoUtils::H_val(tk, s, sNode.Cnt, 16);
-                for(size_t i=0; i<16; ++i) Payload[i] ^= Mask[i];
-                rec_s.C_val = Payload;
-                rec_s.hasD = false;
+            // 获取 s 当前的计数器。
+            // 如果 s 在 Topo 中（说明它之前被更新过或作为 Root 存在过），用 Topo 中的 Cnt。
+            // 如果 s 不在 Topo 中（说明它是一个惰性插入的叶子，或者从未被触碰的静态节点），默认为 1。
+            int s_current_cnt = 1; 
+            if (Topo[w].count(s)) {
+                s_current_cnt = Topo[w][s].Cnt;
             }
-            L_s = CryptoUtils::H_addr(tk, s, sNode.Cnt) ^ st.K_current;
-            U.push_back({L_s, rec_s});
 
-            // Step 4.2: Bubble Up
+            // Step 4.2: Bubble Up (向上冒泡，更新祖先)
+            // 从 p 的父节点 (gp) 开始更新。
+            // 逻辑是：gp 原本指向 p，现在我们要让它直接指向 s。
             int gp = getStaticParent(p);
             int curr = gp;
-            int child_that_moved = p;
-            int new_child_loc = s;
+            
+            // 记录“被移除/跳过”的孩子位置和“新接入”的孩子信息
+            int child_that_moved = p; 
+            int new_child_loc = s;    
+            int new_child_cnt = s_current_cnt; 
 
+            // 只要 curr 还是有效的树节点（Root 是 1），就继续向上
             while (curr >= 1) {
-                 Node cNode = Topo[w][curr];
-                 cNode.Cnt++;
+                 // 获取当前节点（祖先）的状态
+                 // 如果 curr 不在 Topo 中（Lazy），创建一个新的（Cnt 默认为 0）
+                 Node cNode;
+                 if (Topo[w].count(curr)) {
+                     cNode = Topo[w][curr];
+                 }
+                 // 【关键点 2】：祖先节点的内容变了（指针变了），版本号必须增加
+                 // 如果是新创建的节点，Cnt 变为 1；如果是旧节点，Cnt 递增
+                 cNode.Cnt++; 
                  
+                 // 确定当前节点原本指向的左右孩子（用于判断哪个孩子被替换了）
                  int effective_left = (cNode.Left != 0) ? cNode.Left : (curr * 2);
                  int effective_right = (cNode.Right != 0) ? cNode.Right : (curr * 2 + 1);
 
-                 if (effective_left == child_that_moved) 
+                 // 更新指针：如果左孩子是“被移除的那条路”，更新为“新接入的那条路”
+                 // 注意：我们只在 Topo 中记录 Node ID，不记录 Count（Count 在 Payload 里）
+                 if (effective_left == child_that_moved) {
                      cNode.Left = new_child_loc;
-                 else if (effective_right == child_that_moved)
+                 } else if (effective_right == child_that_moved) {
                      cNode.Right = new_child_loc;
+                 }
                  
+                 // 保存更新后的节点状态到 Topo
                  Topo[w][curr] = cNode;
 
-                 // 这里也应用相同的逻辑，确保 payload 一致
+                 // --- 生成 Payload (发送给 Server) ---
+                 // Payload 包含 {Left, CntL, Right, CntR}
                  int real_Left = (cNode.Left != 0) ? cNode.Left : (curr * 2);
                  int real_Right = (cNode.Right != 0) ? cNode.Right : (curr * 2 + 1);
 
-                 Node nL = Topo[w][real_Left];
-                 Node nR = Topo[w][real_Right];
-                 
-                 int b[4] = {real_Left, nL.Cnt, real_Right, nR.Cnt};
+                 // 获取左右孩子的 Counter，写入 Payload
+                 int cntL = 1;
+                 int cntR = 1;
+
+                 // 左孩子 Counter
+                 if (real_Left == new_child_loc) {
+                     cntL = new_child_cnt; // 这是我们刚才连上来的节点 (s 或 下一层冒上来的)
+                 } else if (Topo[w].count(real_Left)) {
+                     cntL = Topo[w][real_Left].Cnt; // 其他已经存在的节点
+                 }
+                 // (如果不在 Topo 中且不是 new_child，默认为 1，即静态叶子)
+
+                 // 右孩子 Counter
+                 if (real_Right == new_child_loc) {
+                     cntR = new_child_cnt;
+                 } else if (Topo[w].count(real_Right)) {
+                     cntR = Topo[w][real_Right].Cnt; // 其他已经存在的节点
+                 }
+
+                 // 序列化 Payload (4个 int)
+                 int b[4] = {real_Left, cntL, real_Right, cntR};
                  std::vector<unsigned char> Payload(16);
                  std::memcpy(Payload.data(), b, 16);
                  
+                 // 加密 Payload (XOR Mask)
                  std::vector<unsigned char> Mask = CryptoUtils::H_val(tk, curr, cNode.Cnt, 16);
                  for(size_t i=0; i<16; ++i) Payload[i] ^= Mask[i];
 
                  EncryptedRecord rec;
                  rec.C_val = Payload;
-                 rec.hasD = false;
+                 rec.hasD = false; // 内部节点不需要 D
                  
+                 // 计算 Label 并添加到更新列表
                  LabelType L = CryptoUtils::H_addr(tk, curr, cNode.Cnt) ^ st.K_current;
                  U.push_back({L, rec});
 
+                 // 准备下一轮循环：当前节点 curr 变成了“新接入的孩子”，向上传递
                  child_that_moved = curr;
                  new_child_loc = curr;
+                 new_child_cnt = cNode.Cnt; // 父节点指向 curr 时，需要使用 curr 的新 Cnt
                  curr = getStaticParent(curr);
             }
-
+            
+            // 移除已删除叶子的 tag 映射
             server.removePairTag(tag);
         }
         server.applyUpdateList(U);
@@ -241,10 +260,23 @@ public:
         KeyType Delta = K_loc_now ^ K_old;
         st.K_current = K_loc_now; 
 
-        int sr = 1; 
-        Node srNode = Topo[w1][sr];
-        int c_sr = srNode.Cnt;
-        if (c_sr == 0) c_sr = 1; 
+        int sr = getSubtreeRoot(st.N_w);
+        // 获取 c_sr (即协议中的 d_w)
+        int c_sr = 1; 
+        if (Topo[w1].count(sr)) {
+            c_sr = Topo[w1][sr].Cnt;
+        } else {
+            // Lazy 状态或未初始化的内部节点，默认版本号为 1
+            c_sr = 1;
+        }
+
+        // 【关键调试日志】确认 sr 和 dw 是否正确
+        // 如果这里计算出的 sr 经常变动，或者 c_sr 没有随着删除增加，那就是问题所在
+        // std::cout << "[DEBUG-Search] w=" << w1 
+        //           << " Nw=" << st.N_w 
+        //           << " -> Calculated sr=" << sr 
+        //           << ", d_w(c_sr)=" << c_sr << std::endl;
+        // ================= 【核心修正】结束 =================
 
         for(int j=0; j<M; ++j) {
             st.LastLocs[j] = st.LastLocs[j] ^ Delta;
@@ -267,6 +299,29 @@ public:
             finalRes.push_back(CryptoUtils::DecAES(K_safe, blob));
         }
         return finalRes;
+    }
+
+    int getSubtreeRoot(int current_Nw) {
+        if (current_Nw <= 0) return 1; // 如果没有数据，默认从根开始（或者直接返回空）
+
+        // 你的方案中：叶子节点逻辑范围是 1 到 Nw
+        // 映射到物理数组索引：
+        // Leaf 1  -> N_cap + 1 - 1 = N_cap
+        // Leaf Nw -> N_cap + Nw - 1
+        int left_leaf_idx = N_cap; 
+        int right_leaf_idx = N_cap + current_Nw - 1;
+
+        // 计算 LCA (最近公共祖先)
+        // 因为是完全二叉树（数组实现），且叶子都在同一层
+        // 我们只需要将两个索引同时右移，直到它们相等
+        int u = left_leaf_idx;
+        int v = right_leaf_idx;
+
+        while (u != v) {
+            u >>= 1;
+            v >>= 1;
+        }
+        return u; // u 就是 sr
     }
 };
 

@@ -166,10 +166,17 @@ public:
             Block L_target = CryptoUtils::H_addr(tk, n, c) ^ K_old;
             bool found = false;
 
-            if (Store.count(L_target)) found = true;
+            if (Store.count(L_target)) {
+                found = true;
+                // 只有找到了根节点，才有可能进行剪枝搜索
+                // std::cout << "[DEBUG] Tree HIT! Root found. Label: " << std::endl;
+            }
             else {
                 Block L_updated = L_target ^ Delta;
                 if (Store.count(L_updated)) { L_target = L_updated; found = true; }
+                // else {
+                //     std::cout << "[DEBUG] Tree MISS! Root NOT found. Fallback to FULL SCAN." << std::endl;
+                // }
             }
 
             // =========================================================
@@ -233,13 +240,14 @@ public:
                 GetLeafRange(n, N_cap, ll, rl);
                 if (rl > N_w) rl = N_w;
                 if (ll > rl) continue;
+                //std::cout << "[DEBUG] Scanning Range: [" << ll << ", " << rl << "]" << std::endl;
 
                 int start_k = rl;
                 int end_k_exclusive = std::max(ll, rl - M + 1) - 1;
                 int range_size = start_k - end_k_exclusive;
 
                 // 只有在兜底扫描时，才启用 M-way 并行和链式回溯
-                #pragma omp parallel if(range_size >= 50)
+                #pragma omp parallel if(range_size >= 2000)
                 {
                     std::vector<std::vector<unsigned char>> local_results;
                     std::vector<LabelType> local_V;
