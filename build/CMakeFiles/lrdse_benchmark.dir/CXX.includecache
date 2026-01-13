@@ -21,6 +21,8 @@ vector
 -
 iostream
 -
+cmath
+-
 
 /home/koujy/code/LRDSE-self/src/CryptoUtils.h
 DSSE_Types.h
@@ -72,6 +74,8 @@ omp.h
 cmath
 -
 cstring
+-
+iostream
 -
 DSSE_Types.h
 /home/koujy/code/LRDSE-self/src/DSSE_Types.h

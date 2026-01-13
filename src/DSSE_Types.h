@@ -56,15 +56,21 @@ using PairTag = Block;
 
 // --- Node for Topo Map ---
 struct Node {
-    int Left = 0;   
-    int Right = 0; 
+    // 非叶子节点在树中的序号  假如N_w是8，那么就从9开始
+    int Node;
     int Cnt = 0;
+    int Left = 0;
+    int LeftNum = 0;
+    int Right = 0;
+    int RightNum = 0;
 };
 
 // --- Client State ---
 struct ClientState {
     KeyType K_current;
-    int N_w;
+    int cnt_i; //原来的N_w，记录插入到哪了
+    int cnt_d;
+    int sn;
     std::vector<LabelType> LastLocs; 
 };
 

@@ -64,10 +64,10 @@ echo ""
 # ---------------------------------------------------------
 # Exp 1: Multi-Scale Dimension Test
 # ---------------------------------------------------------
-# echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
-# CSV1="1_dimension_multi.csv"
-# $RUN_CMD dim_multi > $CSV1
-# echo "   [Done] Saved to $CSV1"
+echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
+CSV1="1_dimension_multi.csv"
+$RUN_CMD dim_multi > $CSV1
+echo "   [Done] Saved to $CSV1"
 
 # # ---------------------------------------------------------
 # # Exp 2: Multi-Scale Dominance Test
@@ -104,10 +104,10 @@ echo ""
 # ---------------------------------------------------------
 # Exp 6: Efficiency - Valid Deletion
 # ---------------------------------------------------------
-echo ">>> Running Exp 6: Efficiency (Valid Deletion)..."
-CSV6="6_efficiency_valid_del.csv"
-$RUN_CMD rob_val > $CSV6
-echo "   [Done] Saved to $CSV6"
+# echo ">>> Running Exp 6: Efficiency (Valid Deletion)..."
+# CSV6="6_efficiency_valid_del.csv"
+# $RUN_CMD rob_val > $CSV6
+# echo "   [Done] Saved to $CSV6"
 
 echo ""
 echo "========================================================="
