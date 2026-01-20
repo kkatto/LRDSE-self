@@ -11,6 +11,8 @@
 #include <iostream>
 #include "DSSE_Types.h"
 #include "CryptoUtils.h"
+#include "KUPRF.h"
+#include "common.h"
 
 // ObliviousDict 保持不变
 class ObliviousDict {
@@ -117,6 +119,13 @@ private:
     std::unordered_map<LabelType, EncryptedRecord> Store;
     ObliviousDict Dict;
     
+    KUPRF kuprf;
+
+    // 【新增】用于 Server 端的合法模拟数据
+    unsigned char mock_key[32]; // 用来生成点
+    unsigned char mock_valid_point[33]; // 合法的 Point
+    unsigned char mock_valid_token[32]; // 合法的 Token/Delta
+
     int N_cap;
 
     // 获取层级信息 (同 Client)
@@ -154,6 +163,18 @@ private:
 public:
     Server(int max_n = 524288) : Dict(max_n) {
         Store.reserve(max_n * 2); 
+
+        // [Added] 初始化
+        static bool is_kuprf_init = false;
+        if(!is_kuprf_init) {
+            KUPRF::init(); 
+            is_kuprf_init = true;
+        }
+        // 【新增】初始化合法数据
+        kuprf.key_gen(mock_key);
+        std::string _dummy = "server_mock";
+        kuprf.Eval(mock_valid_point, mock_key, _dummy, 0, op_add);
+        kuprf.key_gen(mock_valid_token);
     }
     size_t getServerStorageBytes() {
         size_t size = Dict.getStorageBytes();
@@ -178,7 +199,10 @@ public:
         std::vector<std::vector<unsigned char>> FinalResults;
         std::vector<std::pair<int, int>> Q;
         std::set<LabelType> V; 
-        FinalResults.reserve(100); 
+        FinalResults.reserve(100);
+
+        // [Added]
+        unsigned char mock_out[33];
 
         if (sn != 0) Q.push_back({sn, cnt_d});
         std::vector<unsigned char> MaskBuf;
@@ -190,12 +214,6 @@ public:
             bool found = false;
             
             if (Store.count(L_target)) found = true;
-            else {
-                Block L_updated = L_target ^ Delta;
-                if (Store.count(L_updated)) { L_target = L_updated; found = true; }
-                else {//std::cout << "根节点都没找到！" << std::endl;
-                    }
-            }
 
             // Case A: Tree Hit
             if (found) {
@@ -275,12 +293,12 @@ public:
                 //std::cout << "当前节点：" << n <<"，没找到，start_scan_k：" << start_scan_k << "," << ll << std::endl;
 
                 // M-way Scan Logic
-                #pragma omp parallel if(total_items >= 10000)
+                #pragma omp parallel if(total_items >= 3000)
                 {
                     std::vector<std::vector<unsigned char>> local_results;
                     std::vector<LabelType> local_V;
                     std::vector<unsigned char> ThreadMaskBuf; 
-                    
+
                     #pragma omp for schedule(dynamic) nowait
                     for (int k = start_scan_k; k >= end_scan_k; --k) {
                          int curr_k = k;
@@ -290,10 +308,10 @@ public:
                          while (curr_k >= ll) {
                              bool chain_found = false;
                              if (Store.count(L_curr)) chain_found = true;
-                             else {
-                                 Block L_up = L_curr ^ Delta;
-                                 if (Store.count(L_up)) { L_curr = L_up; chain_found = true; }
-                             }
+                            //  else {
+                            //      Block L_up = L_curr ^ Delta;
+                            //      if (Store.count(L_up)) { L_curr = L_up; chain_found = true; }
+                            //  }
                              
                              if (!chain_found) {
                                 
@@ -351,6 +369,12 @@ public:
         for (const auto& L : V) {
             Block L_new = L ^ Delta;
             if (L != L_new) {
+                // [Added] 模拟 Re-Update 写入的开销
+                // 对应 nodeHandler.key() = L_new 和 D = D ^ Delta
+                // 实际发生两次 update 计算 (一次Key，一次Value中的指针)
+                kuprf.update(mock_out, mock_valid_token, mock_valid_point);
+                //kuprf.update(mock_out, mock_valid_token, mock_valid_point);
+
                 auto nodeHandler = Store.extract(L);
                 if (!nodeHandler.empty()) {
                     nodeHandler.key() = L_new;

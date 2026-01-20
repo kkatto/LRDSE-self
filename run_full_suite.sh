@@ -61,13 +61,13 @@ echo ">>> Compilation Successful."
 echo ">>> Starting Benchmarks using: $RUN_CMD"
 echo ""
 
-# ---------------------------------------------------------
-# Exp 1: Multi-Scale Dimension Test
-# ---------------------------------------------------------
-echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
-CSV1="1_dimension_multi.csv"
-$RUN_CMD dim_multi > $CSV1
-echo "   [Done] Saved to $CSV1"
+# # ---------------------------------------------------------
+# # Exp 1: Multi-Scale Dimension Test
+# # ---------------------------------------------------------
+# echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
+# CSV1="1_dimension_multi.csv"
+# $RUN_CMD dim_multi > $CSV1
+# echo "   [Done] Saved to $CSV1"
 
 # # ---------------------------------------------------------
 # # Exp 2: Multi-Scale Dominance Test
@@ -85,13 +85,13 @@ echo "   [Done] Saved to $CSV1"
 # $RUN_CMD upd_comp > $CSV3
 # echo "   [Done] Saved to $CSV3"
 
-# # ---------------------------------------------------------
-# # Exp 4: Robustness - Re-insertion
-# # ---------------------------------------------------------
-# echo ">>> Running Exp 4: Robustness (Re-insertion)..."
-# CSV4="4_rob_reinsertion.csv"
-# $RUN_CMD rob_dup > $CSV4
-# echo "   [Done] Saved to $CSV4"
+# ---------------------------------------------------------
+# Exp 4: Robustness - Re-insertion
+# ---------------------------------------------------------
+echo ">>> Running Exp 4: Robustness (Re-insertion)..."
+CSV4="4_rob_reinsertion.csv"
+$RUN_CMD rob_dup > $CSV4
+echo "   [Done] Saved to $CSV4"
 
 # # ---------------------------------------------------------
 # # Exp 5: Robustness - Invalid Deletion

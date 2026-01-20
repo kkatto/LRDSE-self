@@ -18,14 +18,34 @@ endif()
 # 查找 OpenSSL (用于 AES/HMAC)
 find_package(OpenSSL REQUIRED)
 
+# 包含头文件路径
 include_directories(src)
 include_directories(${OPENSSL_INCLUDE_DIR})
+# 如果 relic 安装在非标准路径（如 /usr/local/include），可能需要取消下面注释
+# include_directories(/usr/local/include) 
 
+# ==========================================
+# 修改点 1: 添加 KUPRF.cpp 和 common.cpp 到源文件列表
+# ==========================================
 set(SOURCES
     src/main.cpp
+    src/KUPRF.cpp
+    src/common.cpp
 )
 
 add_executable(lrdse_benchmark ${SOURCES})
 
-# 链接库：OpenSSL, OpenMP, pthread, dl
-target_link_libraries(lrdse_benchmark OpenSSL::SSL OpenSSL::Crypto OpenMP::OpenMP_CXX pthread dl)
+# ==========================================
+# 修改点 2: 链接 relic, gmpxx, gmp 库
+# ==========================================
+# KUPRF 依赖: relic (ECC), gmp/gmpxx (大数)
+target_link_libraries(lrdse_benchmark 
+    OpenSSL::SSL 
+    OpenSSL::Crypto 
+    OpenMP::OpenMP_CXX 
+    pthread 
+    dl
+    relic   # 必须添加
+    gmpxx   # 必须添加 (C++ wrapper for GMP)
+    gmp     # 必须添加
+)

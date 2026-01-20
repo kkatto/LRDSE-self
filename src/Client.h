@@ -9,6 +9,8 @@
 #include <vector>
 #include <iostream>
 #include <cmath>
+#include "KUPRF.h"
+#include "common.h"
 
 using namespace std;
 
@@ -18,6 +20,13 @@ private:
     int M;
     KeyType K_f, K_s, k_x, k_i; 
     KeyType K_safe; 
+
+    KUPRF kuprf; // KUPRF 实例
+    unsigned char mock_key[32]; // 模拟用的 Key
+
+    // 【新增】用于存储合法的模拟数据，避免 ep_read_bin 报错
+    unsigned char mock_valid_point[33]; // 合法的 EC 点 (33 bytes)
+    unsigned char mock_valid_token[32]; // 合法的 Scalar/Key (32 bytes)
     
     // Topo: w -> (node_index -> NodeObj)
     std::unordered_map<KeywordType, std::unordered_map<int, Node>> Topo;
@@ -99,7 +108,20 @@ private:
     }
 
 public:
-    Client(int capacity, int parallel_M = 4) : N_cap(capacity), M(parallel_M) {}
+    Client(int capacity, int parallel_M = 4) : N_cap(capacity), M(parallel_M) {
+        // [Added] 初始化 KUPRF 环境并生成一个模拟 Key
+        static bool is_kuprf_init = false;
+        if(!is_kuprf_init) {
+            KUPRF::init(); 
+            is_kuprf_init = true;
+        }
+        kuprf.key_gen(mock_key);
+
+        // 【新增】生成合法的模拟数据，防止 ep_read_bin 崩溃
+        std::string _dummy = "init_mock";
+        kuprf.Eval(mock_valid_point, mock_key, _dummy, 0, op_add); // 生成一个合法的点
+        kuprf.key_gen(mock_valid_token); // 生成一个合法的 Key/Scalar
+    }
     
     void setup(Server& server) {
         K_f = CryptoUtils::genKey();
@@ -129,6 +151,9 @@ public:
         ClientState& st = State[w];
         Block tk = CryptoUtils::F_gen(K_f, w);
         std::vector<UpdatePayload> U;
+
+        // 模拟输出 buffer (线程安全，局部变量)
+        unsigned char mock_out[33];
 
         if (isIns) {
             // === INSERTION ===
@@ -165,6 +190,10 @@ public:
 
             EncryptedRecord rec;
             rec.C_val = Payload; rec.D = D; rec.hasD = true;
+
+            // 构造一个模拟的输入字符串，尽量接近真实计算 (Hash(tk||node||cnt))
+            std::string mock_data((char*)tk.data, 32); 
+            kuprf.Eval(mock_out, mock_key, mock_data, n_leaf_idx, op_add);
 
             LabelType L_leaf = CryptoUtils::H_addr(tk, n_leaf_idx, 1) ^ st.K_current;
             U.push_back({L_leaf, rec});
@@ -288,10 +317,6 @@ public:
             // 4. 将被删除的父节点标记为墓碑 (Tombstone)
             // 对应: Ins[Ins.size()-1].Num = -1;
             Ins.back().Cnt = -1;
-
-            // 5. 批量写回与加密 (Batch Update & Write Back)
-            // Rose-2 分为两个 Writer，这里我们合并循环写入 Topo
-            // 对应 writer Loop 和 writer2 Loop
             
             // 此时 Ins 最后一个元素已经是 -1 了，循环范围要注意
             // Rose-2 的循环是 for(int i=0; i<Ins.size()-1; i++)，最后单独处理最后一个
@@ -323,113 +348,19 @@ public:
 
                 EncryptedRecord rec;
                 rec.C_val = Payload; rec.hasD = false; 
+
+                // [Added] 模拟 KUPRF::Eval 计算 Internal Node Label 的开销
+                std::string mock_data((char*)tk.data, 32);
+                kuprf.Eval(mock_out, mock_key, mock_data, Ins[i].Node, op_add);
                 
                 LabelType L = CryptoUtils::H_addr(tk, Ins[i].Node, Ins[i].Cnt) ^ st.K_current;
                 U.push_back({L, rec});
-                // === 加密逻辑 (对应 writer2->Write(request)) ===
-                // 这里生成 UpdatePayload 并推送到 update_list (模拟发送给服务器)
-                
-                // 1. 生成 PRF 和 Hash
-                // PRF_F(buf_PRF, K_f, w); -> 假设你有对应函数
-                // string hash = H1(PRF + NodeID + Cnt);
-                
-                // 2. 生成 Label L (寻址标签)
-                // 对应: kuprf.Eval(..., K_u, hash); L = ...
-                // LabelType L = CryptoUtils::calcLabel(st.K_current, Ins[i].Node, Ins[i].Cnt); // 伪代码
-                
-                // 3. 生成密文 Ciphertext C
-                // 对应: C = encrypt_Rose_2(...)
-                // EncryptedRecord rec;
-                // rec.C_val = CryptoUtils::EncryptNode(k, Ins[i].Left, Ins[i].LeftNum, Ins[i].Right, Ins[i].RightNum);
-                
-                // 4. 生成 D (Dummy/Padding check)
-                // rec.D = ...
-                
-                // UpdatePayload payload = {L, rec};
-                // ServerUpdates.push_back(payload); // 假设有个列表存这个
+            
             }
 
             // 处理最后一个被置为 -1 的节点 (写回墓碑)
-            // 对应: writer->Write(gen_insertMessage(..., -1, ...));
             Node& tombstone = Ins.back(); // 此时 Cnt 已经是 -1
             Topo[w][tombstone.Node] = tombstone; // 在 Topo 中将其逻辑删除
-
-
-
-
-
-
-
-            // === DELETION ===
-            // int l = existing_leaf; 
-            // int p = getParent(l);
-            // int s = getSibling(l);
-            // int gp = getParent(p);
-
-            // if (gp == -1) {
-            //     server.removePairTag(tag);
-            //     return;
-            // }
-
-            // int curr = gp;
-            // int child_being_replaced = p; 
-            // int new_child_loc = s;        
-            
-            // // 获取 S 的当前版本
-            // int new_child_cnt = 1;
-            // if (Topo[w].count(s)) new_child_cnt = Topo[w][s].Cnt;
-            // Topo[w][p].Cnt = 0;
-
-            // while (curr != -1) {
-            //      Node cNode;
-            //      if (Topo[w].count(curr)) cNode = Topo[w][curr];
-            //      cNode.Cnt++; 
-                 
-            //      // Lazy 节点实例化
-            //      if (cNode.Cnt == 1) {
-            //          cNode.Left = getStaticLeftChild(curr);
-            //          cNode.Right = getStaticRightChild(curr);
-            //      }
-
-            //      // 执行剪枝
-            //      if (cNode.Left == child_being_replaced) {
-            //          cNode.Left = new_child_loc;
-            //      } else if (cNode.Right == child_being_replaced) {
-            //          cNode.Right = new_child_loc;
-            //      }
-                 
-            //      Topo[w][curr] = cNode;
-
-            //      // 生成 Payload - 【修复处：使用 new_child_cnt 消除警告并优化】
-            //      int cntL = 1; int cntR = 1;
-                 
-            //      // 如果左孩子是新挂载的节点，直接用 new_child_cnt
-            //      if (cNode.Left == new_child_loc) cntL = new_child_cnt;
-            //      else if (Topo[w].count(cNode.Left)) cntL = Topo[w][cNode.Left].Cnt;
-
-            //      // 如果右孩子是新挂载的节点，直接用 new_child_cnt
-            //      if (cNode.Right == new_child_loc) cntR = new_child_cnt;
-            //      else if (Topo[w].count(cNode.Right)) cntR = Topo[w][cNode.Right].Cnt;
-
-            //      int b[4] = {cNode.Left, cntL, cNode.Right, cntR};
-            //      std::vector<unsigned char> Payload(16);
-            //      std::memcpy(Payload.data(), b, 16);
-                 
-            //      std::vector<unsigned char> Mask = CryptoUtils::H_val(tk, curr, cNode.Cnt, 16);
-            //      for(size_t i=0; i<16; ++i) Payload[i] ^= Mask[i];
-
-            //      EncryptedRecord rec;
-            //      rec.C_val = Payload; rec.hasD = false; 
-                 
-            //      LabelType L = CryptoUtils::H_addr(tk, curr, cNode.Cnt) ^ st.K_current;
-            //      U.push_back({L, rec});
-
-            //      // 向上冒泡
-            //      child_being_replaced = curr;
-            //      new_child_loc = curr;
-            //      new_child_cnt = cNode.Cnt; // 更新 cnt，供上一层使用
-            //      curr = getParent(curr);
-            // }
             server.removePairTag(tag);
         }
         server.applyUpdateList(U);
@@ -449,13 +380,24 @@ public:
         KeyType Delta = K_loc_now ^ K_old;
         st.K_current = K_loc_now;
 
+        // 【修改】使用合法数据模拟 update_token
+        unsigned char mock_delta_out[32];
+        kuprf.update_token(mock_delta_out, mock_valid_token, mock_valid_token);
+
         // 目前树的根节点
         int sn = st.sn;
         int cnt_i = st.cnt_i;
         // 该根节点被访问了多少次，删除多少次就访问多少次
         int cnt_d = st.cnt_d;
 
-        for(int j=0; j<M; ++j) st.LastLocs[j] = st.LastLocs[j] ^ Delta;
+        //unsigned char mock_out[33];
+        for(int j=0; j<M; ++j) {
+            st.LastLocs[j] = st.LastLocs[j] ^ Delta;
+
+            // 【修改】使用合法数据模拟 update
+            // 使用 mock_valid_token 作为 Delta, mock_valid_point 作为 data
+            //kuprf.update(mock_out, mock_valid_token, mock_valid_point);
+        }
 
         Block tk = CryptoUtils::F_gen(K_f, w1);
         std::set<Block> QTokens;

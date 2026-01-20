@@ -123,6 +123,60 @@ lrdse_benchmark/fast:
 	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/build
 .PHONY : lrdse_benchmark/fast
 
+src/KUPRF.o: src/KUPRF.cpp.o
+
+.PHONY : src/KUPRF.o
+
+# target to build an object file
+src/KUPRF.cpp.o:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/KUPRF.cpp.o
+.PHONY : src/KUPRF.cpp.o
+
+src/KUPRF.i: src/KUPRF.cpp.i
+
+.PHONY : src/KUPRF.i
+
+# target to preprocess a source file
+src/KUPRF.cpp.i:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/KUPRF.cpp.i
+.PHONY : src/KUPRF.cpp.i
+
+src/KUPRF.s: src/KUPRF.cpp.s
+
+.PHONY : src/KUPRF.s
+
+# target to generate assembly for a file
+src/KUPRF.cpp.s:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/KUPRF.cpp.s
+.PHONY : src/KUPRF.cpp.s
+
+src/common.o: src/common.cpp.o
+
+.PHONY : src/common.o
+
+# target to build an object file
+src/common.cpp.o:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/common.cpp.o
+.PHONY : src/common.cpp.o
+
+src/common.i: src/common.cpp.i
+
+.PHONY : src/common.i
+
+# target to preprocess a source file
+src/common.cpp.i:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/common.cpp.i
+.PHONY : src/common.cpp.i
+
+src/common.s: src/common.cpp.s
+
+.PHONY : src/common.s
+
+# target to generate assembly for a file
+src/common.cpp.s:
+	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/src/common.cpp.s
+.PHONY : src/common.cpp.s
+
 src/main.o: src/main.cpp.o
 
 .PHONY : src/main.o
@@ -159,6 +213,12 @@ help:
 	@echo "... rebuild_cache"
 	@echo "... edit_cache"
 	@echo "... lrdse_benchmark"
+	@echo "... src/KUPRF.o"
+	@echo "... src/KUPRF.i"
+	@echo "... src/KUPRF.s"
+	@echo "... src/common.o"
+	@echo "... src/common.i"
+	@echo "... src/common.s"
 	@echo "... src/main.o"
 	@echo "... src/main.i"
 	@echo "... src/main.s"

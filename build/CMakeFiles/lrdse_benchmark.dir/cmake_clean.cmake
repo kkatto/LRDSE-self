@@ -1,4 +1,6 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/lrdse_benchmark.dir/src/KUPRF.cpp.o"
+  "CMakeFiles/lrdse_benchmark.dir/src/common.cpp.o"
   "CMakeFiles/lrdse_benchmark.dir/src/main.cpp.o"
   "lrdse_benchmark"
   "lrdse_benchmark.pdb"

@@ -74,12 +74,12 @@ clean: CMakeFiles/lrdse_benchmark.dir/clean
 CMakeFiles/lrdse_benchmark.dir/all:
 	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/depend
 	$(MAKE) -f CMakeFiles/lrdse_benchmark.dir/build.make CMakeFiles/lrdse_benchmark.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/koujy/code/LRDSE-self/build/CMakeFiles --progress-num=1,2 "Built target lrdse_benchmark"
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --progress-dir=/home/koujy/code/LRDSE-self/build/CMakeFiles --progress-num=1,2,3,4 "Built target lrdse_benchmark"
 .PHONY : CMakeFiles/lrdse_benchmark.dir/all
 
 # Build rule for subdir invocation for target.
 CMakeFiles/lrdse_benchmark.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /home/koujy/code/LRDSE-self/build/CMakeFiles 2
+	$(CMAKE_COMMAND) -E cmake_progress_start /home/koujy/code/LRDSE-self/build/CMakeFiles 4
 	$(MAKE) -f CMakeFiles/Makefile2 CMakeFiles/lrdse_benchmark.dir/all
 	$(CMAKE_COMMAND) -E cmake_progress_start /home/koujy/code/LRDSE-self/build/CMakeFiles 0
 .PHONY : CMakeFiles/lrdse_benchmark.dir/rule

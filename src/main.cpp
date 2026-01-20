@@ -32,7 +32,7 @@ double benchmark_search(Client& client, Server& server, const vector<KeywordType
     for(int i=0; i<repeats; ++i) {
         auto start = high_resolution_clock::now();
         auto res = client.conjunctiveSearch(server, keywords);
-        //std::cout << "返回结果Size: " << res.size() << std::endl;
+        std::cout << "返回结果Size: " << res.size() << std::endl;
         auto end = high_resolution_clock::now();
         
         // 防止编译器优化掉搜索过程
@@ -105,14 +105,14 @@ int main(int argc, char *argv[]) {
     int MAX_N = nextPow2(500000); 
 
     // Warm-up 全局预热
-    // {
-    //     Server warm_server(1024); 
-    //     Client warm_client(1024, 4); 
-    //     warm_client.setup(warm_server);
-    //     KeywordType w_warm = 99999;
-    //     for(int i=0; i<100; ++i) warm_client.update(warm_server, true, w_warm, (IDType)i, {w_warm});
-    //     benchmark_search(warm_client, warm_server, {w_warm});
-    // }
+    {
+        Server warm_server(1024); 
+        Client warm_client(1024, 4); 
+        warm_client.setup(warm_server);
+        KeywordType w_warm = 99999;
+        for(int i=0; i<100; ++i) warm_client.update(warm_server, true, w_warm, (IDType)i, {w_warm});
+        benchmark_search(warm_client, warm_server, {w_warm});
+    }
 
     // Exp 1: 联合查询
     if (mode == "dim_multi") {
@@ -121,8 +121,8 @@ int main(int argc, char *argv[]) {
         cout << "Base_Data_Size,Num_Keywords,Search_Time_ms" << endl;
 
         for (int base : base_sizes) {
-            Server server(MAX_N); 
-            Client client(MAX_N, 4); 
+            Server server(nextPow2(base)); 
+            Client client(nextPow2(base), 4); 
             client.setup(server);
             
             int max_k = 10;
@@ -213,7 +213,7 @@ int main(int argc, char *argv[]) {
 
     // Exp 4: 鲁棒性 - 重复插入
     else if (mode == "rob_dup") {
-        vector<int> ratios = {10, 30, 50, 70, 90};
+        vector<int> ratios = {0, 30, 50, 70, 90};
         vector<int> sizes = {10000, 20000, 40000, 60000, 80000, 100000};
         cout << "Dup_Ratio,Valid_Size,Search_Time_ms" << endl;
 
