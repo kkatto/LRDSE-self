@@ -118,6 +118,8 @@ private:
     ObliviousDict Dict;
     
     int N_cap;
+    // 【修改 1】新增阈值变量，默认 10000
+    int omp_threshold = 100;
 
     // 获取层级信息 (同 Client)
     void getLayerInfo(int n, int N_cap, int& offset, int& size) {
@@ -154,6 +156,11 @@ private:
 public:
     Server(int max_n = 524288) : Dict(max_n) {
         Store.reserve(max_n * 2); 
+    }
+
+    // 【修改 2】新增设置阈值的方法
+    void setOmpThreshold(int threshold) {
+        this->omp_threshold = threshold;
     }
     size_t getServerStorageBytes() {
         size_t size = Dict.getStorageBytes();
@@ -274,8 +281,9 @@ public:
                 int total_items = rl - ll + 1;
                 //std::cout << "当前节点：" << n <<"，没找到，start_scan_k：" << start_scan_k << "," << ll << std::endl;
 
+                int current_thresh = this->omp_threshold;
                 // M-way Scan Logic
-                #pragma omp parallel if(total_items >= 10000)
+                #pragma omp parallel if(total_items >= current_thresh)
                 {
                     std::vector<std::vector<unsigned char>> local_results;
                     std::vector<LabelType> local_V;

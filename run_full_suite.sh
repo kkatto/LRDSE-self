@@ -61,21 +61,21 @@ echo ">>> Compilation Successful."
 echo ">>> Starting Benchmarks using: $RUN_CMD"
 echo ""
 
-# ---------------------------------------------------------
-# Exp 1: Multi-Scale Dimension Test
-# ---------------------------------------------------------
-echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
-CSV1="1_dimension_multi.csv"
-$RUN_CMD dim_multi > $CSV1
-echo "   [Done] Saved to $CSV1"
+# # ---------------------------------------------------------
+# # Exp 1: Multi-Scale Dimension Test
+# # ---------------------------------------------------------
+# echo ">>> Running Exp 1: Dimension Test (Multi-Scale)..."
+# CSV1="1_dimension_multi.csv"
+# $RUN_CMD dim_multi > $CSV1
+# echo "   [Done] Saved to $CSV1"
 
-# # ---------------------------------------------------------
-# # Exp 2: Multi-Scale Dominance Test
-# # ---------------------------------------------------------
-# echo ">>> Running Exp 2: Dominance Test (Multi-Scale)..."
-# CSV2="2_dominance_multi.csv"
-# $RUN_CMD dom_multi > $CSV2
-# echo "   [Done] Saved to $CSV2"
+# ---------------------------------------------------------
+# Exp 2: Multi-Scale Dominance Test
+# ---------------------------------------------------------
+echo ">>> Running Exp 2: Dominance Test (Multi-Scale)..."
+CSV2="2_dominance_multi.csv"
+$RUN_CMD dom_multi > $CSV2
+echo "   [Done] Saved to $CSV2"
 
 # # ---------------------------------------------------------
 # # Exp 3: Update Latency Comparison
@@ -101,13 +101,21 @@ echo "   [Done] Saved to $CSV1"
 # $RUN_CMD rob_inv > $CSV5
 # echo "   [Done] Saved to $CSV5"
 
-# ---------------------------------------------------------
-# Exp 6: Efficiency - Valid Deletion
-# ---------------------------------------------------------
+# # ---------------------------------------------------------
+# # Exp 6: Efficiency - Valid Deletion
+# # ---------------------------------------------------------
 # echo ">>> Running Exp 6: Efficiency (Valid Deletion)..."
 # CSV6="6_efficiency_valid_del.csv"
 # $RUN_CMD rob_val > $CSV6
 # echo "   [Done] Saved to $CSV6"
+
+# # ---------------------------------------------------------
+# # Exp 7: exp_thresh
+# # ---------------------------------------------------------
+# echo ">>> Running Exp 7: exp_thresh..."
+# CSV7="7_exp_thresh.csv"
+# $RUN_CMD exp_thresh > $CSV7
+# echo "   [Done] Saved to $CSV7"
 
 echo ""
 echo "========================================================="
